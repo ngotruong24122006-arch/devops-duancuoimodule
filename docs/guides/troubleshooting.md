@@ -11,3 +11,10 @@
 | `403` khi xem bài học | Chưa ghi danh hoặc khóa học DRAFT |
 | Flyway báo checksum sai | Không sửa migration đã chạy; thêm file `V2__...` mới |
 | Hết RAM | Tắt monitoring hoặc tăng RAM; xem giới hạn trong compose |
+
+## Truy vết một request đi qua những service nào
+1. Gọi API, đọc header `X-Correlation-Id` trong response (Postman: tab Headers).
+2. Kibana (http://localhost:5601, Data View `olp-logs-*`): tìm `correlationId : "<id>"`. Mỗi service ghi 1 dòng `METHOD /path -> status in Nms`, trường `service` cho biết service nào xử lý, sắp theo `@timestamp` để thấy thứ tự.
+3. Dòng của gateway nằm trong `message` (`... correlationId=<id>`): tìm thêm `message : "<id>"`.
+4. Qua Kafka, id đi trong phong bì sự kiện nên log của notification/enrollment/progress cũng mang cùng id.
+Local (không docker): `docker compose logs | grep <id>`.

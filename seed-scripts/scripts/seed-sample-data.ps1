@@ -1,12 +1,17 @@
 # Nap du lieu mau vao Postgres cua du an (Windows PowerShell). CHI DUNG DE TEST.
 # Dung: .\scripts\seed-sample-data.ps1   (chay tu thu muc goc du an, stack da len it nhat 1 lan)
 $ErrorActionPreference = 'Stop'
-Set-Location (Join-Path $PSScriptRoot '..')
+$here = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$sqlDir = Join-Path $here 'infra\sample-data'
+$envFile = $null
+foreach ($d in @((Get-Location).Path, $here, (Join-Path $here '..'), (Join-Path $here '..\..'))) {
+  if (Test-Path (Join-Path $d '.env')) { $envFile = (Resolve-Path (Join-Path $d '.env')).Path; break }
+}
+if (-not $envFile) { throw 'Khong thay .env (chay lenh tu thu muc goc du an, noi co file .env)' }
 
 $container = if ($env:PG_CONTAINER) { $env:PG_CONTAINER } else { 'olp-postgres' }
-if (-not (Test-Path .env)) { throw 'Khong thay .env' }
 $envMap = @{}
-Get-Content .env | ForEach-Object { if ($_ -match '^\s*([A-Z_]+)=(.*)$') { $envMap[$Matches[1]] = $Matches[2] } }
+Get-Content $envFile | ForEach-Object { if ($_ -match '^\s*([A-Z_]+)=(.*)$') { $envMap[$Matches[1]] = $Matches[2] } }
 $user = $envMap['POSTGRES_USER']; $pass = $envMap['POSTGRES_PASSWORD']
 
 if (-not (docker ps --format '{{.Names}}' | Select-String -SimpleMatch -Quiet $container)) {
@@ -20,7 +25,7 @@ $jobs = @(
 )
 foreach ($j in $jobs) {
   Write-Host ">> $($j[1]) -> $($j[0])"
-  Get-Content -Raw "infra/sample-data/$($j[1])" |
+  Get-Content -Raw (Join-Path $sqlDir $j[1]) |
     docker exec -i -e PGPASSWORD=$pass $container psql -v ON_ERROR_STOP=1 -q -U $user -d $j[0]
   if ($LASTEXITCODE -ne 0) { throw "Loi khi nap $($j[1])" }
 }
