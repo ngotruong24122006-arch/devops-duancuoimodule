@@ -34,6 +34,9 @@ subprojects {
         annotationProcessor 'org.projectlombok:lombok'
         testCompileOnly 'org.projectlombok:lombok'
         testAnnotationProcessor 'org.projectlombok:lombok'
+        // Launcher cùng phiên bản với junit-platform-engine (Spring Boot BOM quản lý).
+        // Thiếu dòng này Gradle dùng launcher của nó và bị lệch: "OutputDirectoryProvider not available".
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
 
     tasks.withType(JavaCompile).configureEach {
