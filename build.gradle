@@ -43,6 +43,13 @@ subprojects {
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
+        // In tên test lỗi và nguyên nhân ra log CI (mặc định Gradle không in)
+        testLogging {
+            events 'failed'
+            exceptionFormat 'full'
+            showCauses true
+            showStackTraces true
+        }
         finalizedBy tasks.named('jacocoTestReport')
     }
 

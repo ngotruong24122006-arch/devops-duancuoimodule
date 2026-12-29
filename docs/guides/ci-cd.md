@@ -16,7 +16,7 @@ Workflow chỉ chạy khi đổi `<service>/**`, `build.gradle`, `settings.gradl
 - Settings > Actions > General > Workflow permissions: Read and write.
 
 ## Chuẩn bị trên VPS
-- Clone repo vào `DEPLOY_PATH`, tạo file `.env` (không nằm trong git) và đặt `IMAGE_PREFIX=ghcr.io/<owner-viết-thường>/olp`, `IMAGE_TAG=latest`.
-- Cài Docker + Compose v2.
+- Chỉ cần cài Docker + Compose v2 và `openssl`. Lần deploy đầu workflow tự `git clone` vào `DEPLOY_PATH` (repo private cũng được, nhờ `GITHUB_TOKEN`) và tự tạo `.env` từ `.env.example` với mật khẩu ngẫu nhiên, `IMAGE_PREFIX=ghcr.io/<owner>/olp`, `IMAGE_TAG=latest`. Mật khẩu admin xem trong `.env` trên VPS. Nếu `.env` đã có thì giữ nguyên.
+- Lần đầu, các image của service phụ thuộc (config-server, discovery-server...) phải đã được đẩy lên GHCR (chạy workflow của chúng bằng Run workflow).
 
 Chưa chạy thử trên GitHub Actions; YAML đã được kiểm tra cú pháp.

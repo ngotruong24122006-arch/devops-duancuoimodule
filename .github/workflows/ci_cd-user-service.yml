@@ -140,15 +140,41 @@ jobs:
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          script_stop: true   # dừng và báo FAIL ngay khi một lệnh trong script lỗi
           script: |
             echo ">>> BẮT ĐẦU TRIỂN KHAI user-service TRÊN VPS (GHCR PULL)"
 
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH || 'olp' }}"
+            REPO_URL="https://github.com/${{ github.repository }}.git"
+            # Repo private vẫn clone được nhờ GITHUB_TOKEN của lần chạy (chỉ dùng trong lúc này)
+            AUTH_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+            OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+
+            if [ ! -d "$DEPLOY_PATH/.git" ]; then
+              echo "[1/4] Thư mục $DEPLOY_PATH chưa tồn tại. Đang clone dự án..."
+              git clone "$AUTH_URL" "$DEPLOY_PATH"
+            fi
+
             cd "$DEPLOY_PATH"
 
-            echo "[1/3] Đồng bộ file compose và cấu hình từ git..."
+            echo "[2/4] Đồng bộ file compose và cấu hình từ git..."
+            git remote set-url origin "$AUTH_URL"
             git fetch origin main || git fetch origin master
             git reset --hard origin/main || git reset --hard origin/master
+            git remote set-url origin "$REPO_URL"
+
+            # Lần đầu chưa có .env: tự tạo từ .env.example với mật khẩu ngẫu nhiên (không in ra log)
+            if [ ! -f .env ]; then
+              echo "[.env] Chưa có .env, tạo mới với giá trị ngẫu nhiên..."
+              cp .env.example .env
+              for key in $(grep -E '^[A-Z_]+=CHANGE_ME' .env.example | cut -d= -f1); do
+                if [ "$key" = "ADMIN_PASSWORD" ]; then val="Adm$(openssl rand -hex 10)A1"; else val="$(openssl rand -hex 24)"; fi
+                sed -i "s|^${key}=.*|${key}=${val}|" .env
+              done
+              sed -i "s|^IMAGE_PREFIX=.*|IMAGE_PREFIX=ghcr.io/${OWNER_LC}/olp|; s|^IMAGE_TAG=.*|IMAGE_TAG=latest|" .env
+              chmod 600 .env
+              echo "[.env] Đã tạo $PWD/.env (xem mật khẩu admin trong file này trên VPS)"
+            fi
 
             echo "[Auth] Đăng nhập GHCR trên VPS..."
             if [ -n "${{ secrets.GHCR_TOKEN }}" ]; then
@@ -158,10 +184,10 @@ jobs:
               echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             fi
 
-            echo "[2/3] Kéo image user-service mới nhất từ GHCR..."
+            echo "[3/4] Kéo image user-service mới nhất từ GHCR..."
             docker compose pull user-service
 
-            echo "[3/3] Khởi chạy container (KHÔNG BUILD TRÊN VPS)..."
+            echo "[4/4] Khởi chạy container (KHÔNG BUILD TRÊN VPS)..."
             docker compose up -d --no-build user-service
 
             docker compose ps user-service
