@@ -174,15 +174,23 @@ jobs:
             fi
 
             echo "[Auth] Đăng nhập GHCR trên VPS..."
-            if [ -n "${{ secrets.GHCR_TOKEN }}" ]; then
-              echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME || github.actor }}" --password-stdin
+            # Dùng GHCR_TOKEN nếu có, không thì dùng GITHUB_TOKEN của lần chạy này
+            LOGIN_USER="${{ secrets.GHCR_USERNAME || github.actor }}"
+            LOGIN_TOKEN="${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}"
+            if echo "$LOGIN_TOKEN" | docker login ghcr.io -u "$LOGIN_USER" --password-stdin 2>&1; then
+              echo "[Auth] Đăng nhập thành công"
             else
-              # Không cần token riêng: dùng GITHUB_TOKEN của lần chạy này (hết hạn khi job kết thúc)
-              echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+              echo "[Auth] Đăng nhập thất bại, vẫn thử kéo image (chỉ được nếu package để Public)"
             fi
 
             echo "[3/4] Kéo image discovery-server mới nhất từ GHCR..."
-            docker compose pull discovery-server
+            # Mạng VPS tới GHCR đôi khi bị ngắt giữa chừng: thử lại tối đa 5 lần (layer đã tải được giữ lại)
+            for i in 1 2 3 4 5; do
+              docker compose pull discovery-server && break
+              if [ "$i" = "5" ]; then echo "Kéo image thất bại sau 5 lần"; exit 1; fi
+              echo "Kéo image lỗi (lần $i), thử lại sau 10 giây..."
+              sleep 10
+            done
 
             echo "[4/4] Khởi chạy container (KHÔNG BUILD TRÊN VPS)..."
             docker compose up -d --no-build discovery-server
