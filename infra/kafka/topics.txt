@@ -1,0 +1,8 @@
+# tên-topic  số-partition
+enrollment.created 3
+enrollment.cancelled 3
+course.published 3
+progress.lesson-completed 3
+progress.course-completed 3
+assessment.graded 3
+notification.dlq 1

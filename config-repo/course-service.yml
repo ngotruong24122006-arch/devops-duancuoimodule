@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/course_db
+    username: course_svc
+
+app:
+  cache:
+    ttl: PT10M
+  outbox:
+    poll-interval: PT1S

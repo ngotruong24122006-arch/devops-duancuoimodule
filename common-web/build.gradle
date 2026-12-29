@@ -1,0 +1,32 @@
+plugins {
+    id 'java-library'
+    id 'java-test-fixtures'
+}
+
+// Thư viện NHỎ cho các service servlet: ApiResponse, ErrorResponse, GlobalExceptionHandler,
+// CorrelationIdFilter, xác thực qua header của gateway, Feign propagation, test fixtures.
+// KHÔNG chứa entity / DTO nghiệp vụ nên không gây phụ thuộc chặt giữa các service.
+dependencies {
+    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.boot:spring-boot-starter-validation'
+    compileOnly 'org.springframework.boot:spring-boot-starter-security'
+    compileOnly 'org.springframework.data:spring-data-commons'
+    compileOnly 'org.springframework:spring-tx'
+    compileOnly 'io.github.openfeign:feign-core'
+    compileOnly 'org.springframework.boot:spring-boot-configuration-processor'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-web'
+    testImplementation 'org.springframework.boot:spring-boot-starter-validation'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security'
+    testImplementation 'org.springframework.data:spring-data-commons'
+    testImplementation 'org.springframework:spring-tx'
+    testImplementation 'io.github.openfeign:feign-core'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+    // Hạ tầng test dùng chung (Testcontainers): các service dùng testFixtures(project(':common-web'))
+    testFixturesApi 'org.springframework.boot:spring-boot-starter-test'
+    testFixturesApi 'org.testcontainers:junit-jupiter'
+    testFixturesApi 'org.testcontainers:postgresql'
+    testFixturesApi 'org.testcontainers:kafka'
+}

@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/user_db
+    username: user_svc
+
+# Thời hạn token tính bằng mili giây: access 15 phút, refresh 7 ngày
+jwt:
+  expiration: 900000
+  refresh-expiration: 604800000

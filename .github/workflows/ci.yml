@@ -1,0 +1,58 @@
+name: CI hạ tầng (repo-wide)
+
+# Build/test từng service nằm ở workflow riêng của service đó (user-service.yml, ...).
+# Workflow này chỉ kiểm tra script, docker-compose và quét bảo mật khi các file đó thay đổi.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'scripts/**'
+      - 'infra/**'
+      - 'deploy/**'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - 'config-repo/**'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'infra/**'
+      - 'deploy/**'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - 'config-repo/**'
+      - '.github/workflows/ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-infra:
+    name: Kiểm tra cấu hình hạ tầng
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cú pháp script
+        run: for f in scripts/*.sh infra/kafka/*.sh infra/postgres/init/*.sh; do bash -n "$f"; done
+      - name: Docker Compose hợp lệ
+        run: |
+          docker compose --env-file .env.example config -q
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.monitoring.yml config -q
+
+  security-scan:
+    name: Trivy (mã nguồn, dependency, cấu hình)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'

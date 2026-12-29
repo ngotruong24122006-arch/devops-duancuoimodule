@@ -1,0 +1,13 @@
+**/build
+**/.gradle
+.git
+.github
+.idea
+*.iml
+.env
+.env.*
+docs
+infra
+deploy
+backups
+**/*.md

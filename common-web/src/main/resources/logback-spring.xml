@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Log thường (có correlationId) khi chạy local.
+  Log JSON một dòng/bản ghi khi profile `docker` hoặc `prod` (cho Fluent Bit -> Elasticsearch).
+  Che giá trị nhạy cảm: password, token, header Authorization.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <springProperty scope="context" name="serviceName" source="spring.application.name" defaultValue="unknown-service"/>
+    <springProperty scope="context" name="environment" source="olp.environment" defaultValue="local"/>
+
+    <springProfile name="docker | prod">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <customFields>{"service":"${serviceName}","environment":"${environment}"}</customFields>
+                <includeMdcKeyName>correlationId</includeMdcKeyName>
+                <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
+                    <defaultMask>****</defaultMask>
+                    <path>password</path>
+                    <path>accessToken</path>
+                    <path>refreshToken</path>
+                    <path>token</path>
+                    <path>authorization</path>
+                    <valueMask>
+                        <value>(?i)bearer\s+[A-Za-z0-9._~+/=-]+</value>
+                        <mask>Bearer ****</mask>
+                    </valueMask>
+                </jsonGeneratorDecorator>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <springProfile name="!docker &amp; !prod">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss.SSS} %-5level [${serviceName}] [%X{correlationId:-}] %logger{36} - %msg%n</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

@@ -1,0 +1,12 @@
+rootProject.name = 'online-learning-platform'
+
+include 'common-web',
+        'config-server',
+        'discovery-server',
+        'api-gateway',
+        'user-service',
+        'course-service',
+        'enrollment-service',
+        'learning-progress-service',
+        'assessment-service',
+        'notification-service'

@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/notification_db
+    username: notification_svc
+
+app:
+  mail:
+    max-attempts: 5
+    base-delay: PT30S
+    max-delay: PT1H
+    poll-interval: PT10S

@@ -1,0 +1,54 @@
+# Quy tắc cảnh báo. Chưa có Alertmanager nên cảnh báo hiển thị ở Prometheus > Alerts và Grafana.
+groups:
+  - name: olp-availability
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} không phản hồi quá 1 phút"
+
+  - name: olp-http
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / clamp_min(sum by (service) (rate(http_server_requests_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} trả lỗi 5xx trên 5% trong 5 phút"
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (le, service) (rate(http_server_requests_seconds_bucket[5m]))) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} p95 vượt 1.5 giây trong 10 phút"
+
+  - name: olp-jvm
+    rules:
+      - alert: JvmHeapHigh
+        expr: |
+          sum by (service) (jvm_memory_used_bytes{area="heap"})
+            / sum by (service) (jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} dùng trên 90% heap trong 10 phút"
+
+  - name: olp-resilience
+    rules:
+      - alert: CircuitBreakerOpen
+        expr: resilience4j_circuitbreaker_state{state="open"} == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit breaker {{ $labels.name }} của {{ $labels.service }} đang mở"

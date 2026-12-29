@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/progress_db
+    username: progress_svc
+
+app:
+  outbox:
+    poll-interval: PT1S

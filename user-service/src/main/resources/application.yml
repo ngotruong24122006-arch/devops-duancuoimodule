@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: user-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  cloud:
+    config:
+      username: ${CONFIG_SERVER_USER}
+      password: ${CONFIG_SERVER_PASSWORD}
+  datasource:
+    password: ${DB_PASSWORD}
+
+server:
+  port: ${SERVER_PORT:8081}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_USER}:${EUREKA_PASSWORD}@${EUREKA_HOST:localhost}:8761/eureka/
+
+# Secret lấy từ biến môi trường (không commit). internal.secret: header X-Internal-Secret từ gateway.
+internal:
+  secret: ${INTERNAL_SECRET}
+
+jwt:
+  secret: ${JWT_SECRET}
+
+# common-web (Feign/correlation) vẫn đọc olp.security.internal-secret
+olp:
+  security:
+    internal-secret: ${INTERNAL_SECRET}
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    email: ${ADMIN_EMAIL:admin@olp.local}
+    password: ${ADMIN_PASSWORD:}
+
+management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
