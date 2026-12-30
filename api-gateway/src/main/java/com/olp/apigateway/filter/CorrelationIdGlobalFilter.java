@@ -1,7 +1,6 @@
 package com.olp.apigateway.filter;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -15,11 +14,11 @@ import java.util.regex.Pattern;
 
 /** Gán/chuyển tiếp X-Correlation-Id, trả lại trong response và ghi access log (không ghi query string, header). */
 @Component
+@Slf4j(topic = "olp.access")
 public class CorrelationIdGlobalFilter implements GlobalFilter, Ordered {
 
     public static final String HEADER = "X-Correlation-Id";
     private static final Pattern VALID = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
-    private static final Logger log = LoggerFactory.getLogger("olp.access");
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -32,10 +31,10 @@ public class CorrelationIdGlobalFilter implements GlobalFilter, Ordered {
         exchange.getResponse().getHeaders().set(HEADER, correlationId);
         long start = System.nanoTime();
         return chain.filter(exchange.mutate().request(request).build())
-                .doFinally(signal -> log.info("{} {} -> {} in {}ms correlationId={}",
+                .doFinally(signal -> log.info("{} {} -> {} in {}ms correlationId={} traceId={}",
                         request.getMethod(), request.getPath().value(),
                         exchange.getResponse().getStatusCode() == null ? 0 : exchange.getResponse().getStatusCode().value(),
-                        (System.nanoTime() - start) / 1_000_000, correlationId));
+                        (System.nanoTime() - start) / 1_000_000, correlationId, correlationId));
     }
 
     @Override

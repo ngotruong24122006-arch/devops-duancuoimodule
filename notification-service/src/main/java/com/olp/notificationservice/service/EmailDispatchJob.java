@@ -8,10 +8,10 @@ import com.olp.notificationservice.domain.EmailStatus;
 import com.olp.notificationservice.domain.Notification;
 import com.olp.notificationservice.dto.UserContact;
 import com.olp.notificationservice.repository.NotificationRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -22,10 +22,11 @@ import java.util.List;
  * Gửi các email đang PENDING và đến hạn. Thất bại thì lùi theo cấp số nhân; quá số lần cho phép thì FAILED.
  * Không ghi địa chỉ email hay nội dung thư ra log.
  */
-@Component
+@Service
+@RequiredArgsConstructor
+@Slf4j
 public class EmailDispatchJob {
 
-    private static final Logger log = LoggerFactory.getLogger(EmailDispatchJob.class);
     private static final int BATCH = 20;
 
     private final NotificationRepository repository;
@@ -33,15 +34,6 @@ public class EmailDispatchJob {
     private final EmailSender sender;
     private final AppProperties props;
     private final Clock clock;
-
-    public EmailDispatchJob(NotificationRepository repository, UserClient userClient, EmailSender sender,
-                            AppProperties props, Clock clock) {
-        this.repository = repository;
-        this.userClient = userClient;
-        this.sender = sender;
-        this.props = props;
-        this.clock = clock;
-    }
 
     @Scheduled(fixedDelayString = "${app.mail.poll-interval:PT10S}", initialDelayString = "PT20S")
     @Transactional

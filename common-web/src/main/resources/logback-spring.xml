@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Log thường (có correlationId) khi chạy local.
+  Log thường (có traceId) khi chạy local.
   Log JSON một dòng/bản ghi khi profile `docker` hoặc `prod` (cho Fluent Bit -> Elasticsearch).
   Che giá trị nhạy cảm: password, token, header Authorization.
 -->
@@ -14,6 +14,7 @@
             <encoder class="net.logstash.logback.encoder.LogstashEncoder">
                 <customFields>{"service":"${serviceName}","environment":"${environment}"}</customFields>
                 <includeMdcKeyName>correlationId</includeMdcKeyName>
+                <includeMdcKeyName>traceId</includeMdcKeyName>
                 <jsonGeneratorDecorator class="net.logstash.logback.mask.MaskingJsonGeneratorDecorator">
                     <defaultMask>****</defaultMask>
                     <path>password</path>
@@ -33,7 +34,7 @@
     <springProfile name="!docker &amp; !prod">
         <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
             <encoder>
-                <pattern>%d{HH:mm:ss.SSS} %-5level [${serviceName}] [%X{correlationId:-}] %logger{36} - %msg%n</pattern>
+                <pattern>%d{HH:mm:ss.SSS} %-5level [${serviceName}] [traceId=%X{traceId:-}] %logger{36} - %msg%n</pattern>
             </encoder>
         </appender>
     </springProfile>

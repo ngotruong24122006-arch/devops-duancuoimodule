@@ -12,6 +12,7 @@ dependencies {
     compileOnly 'org.springframework.boot:spring-boot-starter-security'
     compileOnly 'org.springframework.data:spring-data-commons'
     compileOnly 'org.springframework:spring-tx'
+    implementation 'org.springframework.boot:spring-boot-starter-aop'
     compileOnly 'io.github.openfeign:feign-core'
     compileOnly 'org.springframework.boot:spring-boot-configuration-processor'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'

@@ -1,10 +1,10 @@
 package com.olp.courseservice.outbox;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -17,21 +17,16 @@ import java.util.concurrent.TimeUnit;
  * Định kỳ gửi các sự kiện chưa publish lên Kafka theo đúng thứ tự id. Gặp lỗi thì dừng lượt này
  * (giữ thứ tự) và thử lại ở lượt sau, nên đảm bảo at-least-once; consumer phải idempotent.
  */
-@Component
+@Service
+@RequiredArgsConstructor
+@Slf4j
 public class OutboxPublisher {
 
-    private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
     private static final int BATCH = 50;
 
     private final OutboxRepository repository;
     private final KafkaTemplate<String, String> kafka;
     private final Clock clock;
-
-    public OutboxPublisher(OutboxRepository repository, KafkaTemplate<String, String> kafka, Clock clock) {
-        this.repository = repository;
-        this.kafka = kafka;
-        this.clock = clock;
-    }
 
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval:PT1S}")
     @Transactional

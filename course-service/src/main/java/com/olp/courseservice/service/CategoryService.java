@@ -7,6 +7,7 @@ import com.olp.courseservice.dto.CategoryRequest;
 import com.olp.courseservice.dto.CategoryResponse;
 import com.olp.courseservice.repository.CategoryRepository;
 import com.olp.courseservice.repository.CourseRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,19 +15,13 @@ import java.time.Clock;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class CategoryService {
 
     private final CategoryRepository categories;
     private final CourseRepository courses;
     private final CourseCache cache;
     private final Clock clock;
-
-    public CategoryService(CategoryRepository categories, CourseRepository courses, CourseCache cache, Clock clock) {
-        this.categories = categories;
-        this.courses = courses;
-        this.cache = cache;
-        this.clock = clock;
-    }
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> list() {

@@ -4,7 +4,7 @@ import com.olp.userservice.repository.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -12,7 +12,7 @@ import java.time.Duration;
 
 /** Xóa refresh token đã hết hạn quá 1 ngày, mỗi giờ một lần. */
 @Slf4j
-@Component
+@Service
 @RequiredArgsConstructor
 public class RefreshTokenCleanupJob {
 

@@ -5,6 +5,7 @@ import com.olp.common.web.correlation.CorrelationIdFilter;
 import com.olp.common.web.exception.GlobalExceptionHandler;
 import com.olp.common.web.feign.ApiErrorDecoder;
 import com.olp.common.web.feign.FeignHeaderPropagationInterceptor;
+import com.olp.common.web.logging.BusinessOperationLoggingAspect;
 import com.olp.common.web.security.JsonAccessDeniedHandler;
 import com.olp.common.web.security.JsonAuthenticationEntryPoint;
 import com.olp.common.web.security.OlpSecurityProperties;
@@ -26,6 +27,12 @@ import org.springframework.core.Ordered;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(OlpSecurityProperties.class)
 public class CommonWebAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public BusinessOperationLoggingAspect businessOperationLoggingAspect() {
+        return new BusinessOperationLoggingAspect();
+    }
 
     @Bean
     @ConditionalOnMissingBean

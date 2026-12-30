@@ -2,11 +2,12 @@ package com.olp.notificationservice.messaging;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.olp.common.web.correlation.CorrelationId;
 import com.olp.common.web.event.EventEnvelope;
 import com.olp.common.web.event.EventReader;
 import com.olp.notificationservice.domain.NotificationType;
 import com.olp.notificationservice.service.NotificationService;
-import org.slf4j.MDC;
+import lombok.RequiredArgsConstructor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
@@ -15,17 +16,13 @@ import org.springframework.stereotype.Component;
  * nên giao lại cùng một sự kiện không tạo thêm thông báo.
  */
 @Component
+@RequiredArgsConstructor
 public class EventNotificationListener {
 
     private static final String GROUP = "notification-service";
 
     private final ObjectMapper mapper;
     private final NotificationService notifications;
-
-    public EventNotificationListener(ObjectMapper mapper, NotificationService notifications) {
-        this.mapper = mapper;
-        this.notifications = notifications;
-    }
 
     @KafkaListener(topics = "enrollment.created", groupId = GROUP)
     public void onEnrollmentCreated(String payload) {
@@ -80,13 +77,11 @@ public class EventNotificationListener {
 
     private void handle(String payload, Handler handler) {
         EventEnvelope envelope = EventReader.envelope(mapper, payload);
-        if (envelope.correlationId() != null) {
-            MDC.put("correlationId", envelope.correlationId());
-        }
+        CorrelationId.set(envelope.correlationId() != null ? envelope.correlationId() : envelope.eventId());
         try {
             handler.accept(envelope, envelope.data());
         } finally {
-            MDC.remove("correlationId");
+            CorrelationId.clear();
         }
     }
 
