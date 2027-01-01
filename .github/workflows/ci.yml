@@ -13,6 +13,7 @@ on:
       - 'docker-compose*.yml'
       - '.env.example'
       - 'config-repo/**'
+      - 'tests/logging/**'
       - '.github/workflows/ci.yml'
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - 'docker-compose*.yml'
       - '.env.example'
       - 'config-repo/**'
+      - 'tests/logging/**'
       - '.github/workflows/ci.yml'
 
 permissions:
@@ -43,6 +45,8 @@ jobs:
         run: |
           docker compose --env-file .env.example config -q
           docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.monitoring.yml config -q
+      - name: Kiểm tra pipeline logging
+        run: python3 -m unittest discover -s tests/logging -v
 
   security-scan:
     name: Trivy (mã nguồn, dependency, cấu hình)

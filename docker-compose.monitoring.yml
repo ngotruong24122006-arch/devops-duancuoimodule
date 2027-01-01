@@ -2,8 +2,7 @@
 # Chạy cùng stack chính:
 #   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 # Tất cả cổng chỉ bind 127.0.0.1; truy cập từ xa bằng SSH tunnel (xem docs/guides/monitoring-logging.md).
-# Khi dùng file này, log của 9 service được chuyển sang Fluent Bit (driver fluentd, chế độ async nên
-# không làm container treo nếu Fluent Bit chưa sẵn sàng).
+# Fluent Bit tails Docker json-file logs; the Docker logging driver remains json-file.
 
 x-mon: &mon
   restart: unless-stopped
@@ -110,11 +109,16 @@ services:
     <<: *mon
     image: fluent/fluent-bit:3.1.9
     container_name: olp-fluent-bit
+    user: "0:0"
+    environment:
+      ES_INDEX_PREFIX: olp-logs
     volumes:
       - ./infra/logging/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
       - ./infra/logging/parsers.conf:/fluent-bit/etc/parsers.conf:ro
-    ports:
-      - "127.0.0.1:24224:24224"
+      - ./infra/logging/enrich.lua:/fluent-bit/etc/enrich.lua:ro
+      - "${DOCKER_ROOT_DIR:?Set DOCKER_ROOT_DIR to the Docker Root Dir reported by docker info}/containers:/var/lib/docker/containers:ro"
+      - olp-fluent-bit-tail-db:/var/lib/fluent-bit/tail
+      - olp-fluent-bit-storage:/var/lib/fluent-bit/storage
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -124,99 +128,9 @@ services:
           memory: 128M
     networks: [olp-net]
 
-  # ---- Chuyển log 9 service sang Fluent Bit (gộp với định nghĩa trong docker-compose.yml) ----
-
-  config-server:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.config-server
-
-  discovery-server:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.discovery-server
-
-  api-gateway:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.api-gateway
-
-  user-service:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.user-service
-
-  course-service:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.course-service
-
-  enrollment-service:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.enrollment-service
-
-  learning-progress-service:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.learning-progress-service
-
-  assessment-service:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.assessment-service
-
-  notification-service:
-    logging:
-      driver: fluentd
-      options:
-        fluentd-address: 127.0.0.1:24224
-        fluentd-async: "true"
-        fluentd-retry-wait: 1s
-        fluentd-max-retries: "30"
-        tag: olp.notification-service
-
 volumes:
   olp-prometheus-data:
   olp-grafana-data:
   olp-es-data:
+  olp-fluent-bit-tail-db:
+  olp-fluent-bit-storage:

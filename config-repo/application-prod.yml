@@ -1,4 +1,7 @@
 # Bổ sung cho production (kết hợp với profile docker).
+olp:
+  environment: production
+
 server:
   error:
     include-message: never
