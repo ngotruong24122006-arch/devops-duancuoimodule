@@ -15,8 +15,10 @@ import uuid
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FLUENT_BIT_CONFIG = (ROOT / "infra/logging/fluent-bit.conf").read_text()
 PARSERS_CONFIG = (ROOT / "infra/logging/parsers.conf").read_text()
-ES_URL = os.environ.get("OLP_TEST_ES_URL", "http://127.0.0.1:9200").rstrip("/")
-DOCKER_NETWORK = os.environ.get("OLP_TEST_DOCKER_NETWORK", "olp-net")
+ES_URL = os.environ.get("OLP_TEST_ES_URL")
+ES_HOST = os.environ.get("OLP_TEST_ES_HOST")
+ES_PORT = os.environ.get("OLP_TEST_ES_PORT", "9200")
+DOCKER_NETWORK = os.environ.get("OLP_TEST_DOCKER_NETWORK")
 TRACE_ID = "7bdcea7c-da9e-4786-995a-e28b1ab56eb9"
 
 
@@ -36,14 +38,80 @@ class FluentBitConfigTest(unittest.TestCase):
         self.assertIn("Preserve_Key  On", FLUENT_BIT_CONFIG)
         self.assertIn("Retry_Limit         False", FLUENT_BIT_CONFIG)
         self.assertIn("Generate_ID         On", FLUENT_BIT_CONFIG)
+        self.assertIn("Write_Operation     index", FLUENT_BIT_CONFIG)
+        self.assertIn('hostname:match("^%x+$")', (ROOT / "infra/logging/enrich.lua").read_text())
         self.assertIn("environment: production", (ROOT / "config-repo/application-prod.yml").read_text())
         self.assertIn('defaultValue="local"', (ROOT / "common-web/src/main/resources/logback-spring.xml").read_text())
         self.assertNotIn("driver: fluentd", (ROOT / "docker-compose.monitoring.yml").read_text())
+
+    def test_every_spring_container_activates_the_prod_config_profile(self):
+        compose = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "--env-file",
+                ".env.example",
+                "-f",
+                "docker-compose.yml",
+                "-f",
+                "docker-compose.monitoring.yml",
+                "config",
+                "--format",
+                "json",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        services = json.loads(compose.stdout)["services"]
+        spring_services = (
+            "config-server",
+            "discovery-server",
+            "api-gateway",
+            "user-service",
+            "course-service",
+            "enrollment-service",
+            "learning-progress-service",
+            "assessment-service",
+            "notification-service",
+        )
+        for service_name in spring_services:
+            with self.subTest(service=service_name):
+                self.assertEqual(
+                    services[service_name]["environment"]["SPRING_PROFILES_ACTIVE"],
+                    "docker,prod",
+                )
+                self.assertEqual(
+                    services[service_name]["environment"]["OLP_ENVIRONMENT"],
+                    "production",
+                )
+        self.assertEqual(
+            services["config-server"]["environment"]["CONFIG_REPO_PATH"],
+            "file:/config-repo/",
+        )
+        self.assertIn(
+            "/config-repo",
+            [
+                volume["target"]
+                for volume in services["config-server"]["volumes"]
+            ],
+        )
 
 
 class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if (
+            not ES_URL
+            or not ES_HOST
+            or not DOCKER_NETWORK
+            or os.environ.get("OLP_TEST_DISPOSABLE_ES") != "1"
+        ):
+            raise unittest.SkipTest(
+                "Set OLP_TEST_ES_URL, OLP_TEST_ES_HOST, "
+                "OLP_TEST_DOCKER_NETWORK and OLP_TEST_DISPOSABLE_ES=1 "
+                "to use an explicitly disposable Elasticsearch"
+            )
         if not shutil.which("docker"):
             raise unittest.SkipTest("Docker CLI is unavailable")
         try:
@@ -77,6 +145,7 @@ class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
         (self.root / "tail").mkdir()
         (self.root / "storage").mkdir()
         self.name = "olp-log-test-" + uuid.uuid4().hex[:12]
+        self.addCleanup(self._cleanup)
         self.index_prefix = "olp-logs-test-" + uuid.uuid4().hex
         self.container_ids = {
             "user-service": "a" * 64,
@@ -84,18 +153,15 @@ class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
         }
         self._write_fixture_logs()
         self._start_fluent_bit()
+        self._write_self_log_fixture()
 
-    def tearDown(self):
+    def _cleanup(self):
         subprocess.run(
             ["docker", "rm", "-f", self.name],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
         )
-        try:
-            self._request("DELETE", f"/{self.index_prefix}-*")
-        except (OSError, urllib.error.HTTPError):
-            pass
         self.temp_dir.cleanup()
 
     def _docker_record(self, record):
@@ -154,7 +220,10 @@ class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
             log_path = container_dir / f"{container_id}-json.log"
             with log_path.open("w", encoding="utf-8") as log_file:
                 for record in records[service]:
-                    log_file.write(self._docker_record(record) + "\n")
+                    line = self._docker_record(record) + "\n"
+                    log_file.write(line)
+                    if record.get("traceId") == TRACE_ID:
+                        log_file.write(line)
                 if service == "user-service":
                     for line in (
                         "java.lang.IllegalArgumentException: plain text",
@@ -192,6 +261,10 @@ class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
             "0:0",
             "--env",
             f"ES_INDEX_PREFIX={self.index_prefix}",
+            "--env",
+            f"ES_HOST={ES_HOST}",
+            "--env",
+            f"ES_PORT={ES_PORT}",
         ]
         for host_path, container_path, mode in volumes:
             mount = f"{host_path.resolve()}:{container_path}"
@@ -200,6 +273,29 @@ class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
             command.extend(["--volume", mount])
         command.append("fluent/fluent-bit:3.1.9")
         subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+
+    def _write_self_log_fixture(self):
+        result = subprocess.run(
+            ["docker", "inspect", "--format", "{{.Config.Hostname}}", self.name],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        container_id = result.stdout.strip().lower()
+        self.assertGreaterEqual(len(container_id), 12)
+        self.assertTrue(all(char in "0123456789abcdef" for char in container_id))
+        container_dir = self.containers_dir / container_id
+        container_dir.mkdir()
+        record = {
+            "message": "Fluent Bit internal log must be excluded",
+            "service": "fluent-bit",
+            "traceId": "self-trace",
+            "level": "INFO",
+        }
+        (container_dir / f"{container_id}-json.log").write_text(
+            self._docker_record(record) + "\n",
+            encoding="utf-8",
+        )
 
     def _request(self, method, path, body=None):
         data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -261,10 +357,19 @@ class FluentBitElasticsearchIntegrationTest(unittest.TestCase):
         self.assertTrue(plain_text)
         self.assertTrue(stack_line)
         self.assertTrue((self.root / "tail" / "containers.db").exists())
+        time.sleep(5)
+        self.assertFalse(self._search({"term": {"traceId.keyword": "self-trace"}}))
 
         subprocess.run(["docker", "restart", self.name], check=True, timeout=30)
         time.sleep(5)
         self.assertEqual(len(self._search({"term": {"traceId.keyword": TRACE_ID}})), 1)
+        fluent_bit_logs = subprocess.run(
+            ["docker", "logs", self.name],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        self.assertNotIn("version_conflict_engine_exception", fluent_bit_logs)
 
 
 if __name__ == "__main__":

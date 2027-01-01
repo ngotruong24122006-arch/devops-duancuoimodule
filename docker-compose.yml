@@ -13,8 +13,13 @@ x-security: &hardening
       max-size: "10m"
       max-file: "3"
 
+# Thuộc tính Spring olp.environment dùng chung cho các container ứng dụng production.
+x-prod-spring-env: &prod-spring-env
+  OLP_ENVIRONMENT: production
+
 # Biến môi trường chung cho mọi service Spring (secret lấy từ .env, không ghi cứng).
 x-app-env: &app-env
+  <<: *prod-spring-env
   SPRING_PROFILES_ACTIVE: docker,prod
   CONFIG_SERVER_URL: http://config-server:8888
   CONFIG_SERVER_USER: ${CONFIG_SERVER_USER:?}
@@ -156,6 +161,7 @@ services:
       dockerfile: config-server/Dockerfile
     container_name: olp-config-server
     environment:
+      <<: *prod-spring-env
       SPRING_PROFILES_ACTIVE: docker,prod
       CONFIG_SERVER_USER: ${CONFIG_SERVER_USER:?}
       CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?}
@@ -182,6 +188,7 @@ services:
       dockerfile: discovery-server/Dockerfile
     container_name: olp-discovery-server
     environment:
+      <<: *prod-spring-env
       SPRING_PROFILES_ACTIVE: docker,prod
       EUREKA_USER: ${EUREKA_USER:?}
       EUREKA_PASSWORD: ${EUREKA_PASSWORD:?}
